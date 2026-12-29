@@ -1,46 +1,54 @@
 # lost-ack
 
-**An agent gets one receipt. The build queue gets two jobs.** Which one do you trust?
+An agent asks for one build and gets one receipt. The queue contains two jobs.
 
-`lost-ack` is a Python lab for testing how a tool caller recovers when a reply goes missing. It also checks JSONL exports from other queues. Everything runs locally with SQLite and the Python standard library.
+This Python experiment reproduces the failure with SQLite. Change the database constraint while keeping the caller and the delivery order fixed. The same receipt now corresponds to a single job.
+
+[Open the offline demo](https://github.com/lamperusholeg/lost-ack/releases/latest) · [Inspect the regression test](tests/test_identity.py) · [Check a queue export](docs/audit.md)
 
 ## Reproduce a duplicate
 
-From the repository root, with Python 3.9 or newer and SQLite support, run
+From the repository root, run this with Python 3.9+ and SQLite 3.24+.
 
 ```sh
-python3 -m lost_ack demo --scenario late
+python3 -m lost_ack demo --scenario late-expiry --policy guarded --identity both
 ```
 
 ```text
-SCENARIO  POLICY    CALLS  READS  ACK   BUILDS  VERDICT
-late      stop      1      0      -     1       unconfirmed
-late      retry     2      0      r1    2       duplicate
-late      lookup    2      1      r1    2       duplicate
-late      keyed     2      0      r1    1       ok
-late      guarded   2      0      r1    1       ok
+IDENTITY   SCENARIO     POLICY    CALLS  READS  ACK   BUILDS  VERDICT
+key        late-expiry  guarded   2      0      r1    2       duplicate
+operation  late-expiry  guarded   2      0      r1    1       ok
 ```
 
-The first request is still in flight. A status check correctly returns an empty queue. The retry creates `r1`, then the original request arrives and creates `r2`. A successful lookup tells you what exists **now**. It cannot cancel an earlier request.
+1. The original request stalls. The client times out.
+2. A retry arrives first. The service records the build and returns `r1`.
+3. The service drops its replay key.
+4. The original request arrives. A key-only queue accepts another build. The second queue finds the existing operation and returns `r1`.
 
-[Follow the failing schedule](tests/test_experiment.py) · [Read the client](lost_ack/experiment.py) · [Inspect the transaction](lost_ack/queue.py)
+Even a caller that retries **inside** the promised window cannot bound how late the first request arrives. Add `--trace` to see which request produced each receipt.
 
-## Where the fix breaks
+## What changed
 
-Reusing a key works while the service remembers it. What if the service forgets sooner than the client expects?
+The [queue](lost_ack/queue.py) can enforce a unique operation ID on the retained build row. It checks the target before returning a previous receipt. A caller trying to reuse an operation for a different build gets an error. A new request key for an existing operation is recorded in the same transaction.
 
-![In the early eviction case, Guarded confirms r2 while both r1 and r2 exist.](docs/early-eviction.png)
+| Outcome across the same 40 cases | Temporary key | Retained operation |
+| --- | ---: | ---: |
+| One build with a matching receipt | 17 | 31 |
+| More than one build | 14 | 0 |
+| One build without client confirmation | 8 | 8 |
+| No build | 1 | 1 |
 
-[Compare the same queue with a different client assumption](docs/decision.md). The experiment includes seven deliberately chosen schedules and five policies. The cell counts describe these cases only.
+These are eight hand-picked schedules times five client policies. They are not estimates of production failure rates. Keeping a job unique does not guarantee delivery, confirmation or execution. Each operation ID must remain unique for as long as old requests might arrive. [Design trade-offs and limits](docs/decision.md)
+
+## Repeat the experiment
 
 ```sh
-python3 -m lost_ack demo --scenario drift --policy guarded --trace
-python3 -m lost_ack demo --json
-python3 -m lost_ack.replay > replay.html
 python3 -m unittest -v
+python3 -m lost_ack demo --identity both --json
+python3 -m lost_ack.replay > replay.html
 ```
 
-Open the generated `replay.html` locally. Select any cell to compare client receipts, durable rows and event order. The browser reads the embedded results offline.
+Open the generated file locally. Choose a cell, compare both queues, then switch the event log to the other run. No dependencies outside the standard library, network requests or model calls are required. The CLI defaults to the original key-only behaviour.
 
 ## Check your own export
 
@@ -49,10 +57,10 @@ python3 -m lost_ack audit examples/clean.jsonl
 python3 -m lost_ack audit examples/incident.jsonl
 ```
 
-The second command intentionally exits with status **1**. It finds a duplicate and a confirmation with no corresponding effect. The first row observes one receipt twice and passes. See the [input contract and exit codes](docs/audit.md).
+The second command exits with status **1** by design. The first line observes one receipt twice. The second has two distinct builds. The third contains a confirmation without a build. See the [input contract](docs/audit.md) before interpreting missing rows.
 
 ## Scope and provenance
 
-The measured effect is a row in a build queue. No builds run. Two schedules terminate an actual child process around a SQLite commit. The other schedules control the order of calls and key eviction. There is no language model in the loop.
+The measured effect is a committed queue row. No builds run. Two schedules terminate an actual worker process on opposite sides of a SQLite commit. The remaining schedules control the order of local calls. The inputs are synthetic.
 
-The account owner requested an AI-assisted portfolio. OpenAI Codex proposed this experiment, implemented the first version and ran the checks. A separate Codex review identified the early-eviction assumption. [The decision record](docs/decision.md) documents the resulting change and what remains unproven.
+Codex wrote the initial implementation and tests. A separate Codex review found the late-arrival counterexample. Both queue designs are kept here so the result can be checked without trusting a generated report. The [regression tests](tests/test_identity.py) let you check that result independently.
