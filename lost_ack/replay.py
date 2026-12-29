@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from .experiment import POLICIES, SCENARIOS, run
+from .queue import IDENTITIES
 
 
 def render(rows):
@@ -15,4 +16,4 @@ def render(rows):
 
 
 if __name__ == "__main__":
-    print(render([run(s, p) for s in SCENARIOS for p in POLICIES]))
+    print(render([run(s, p, i) for s in SCENARIOS for p in POLICIES for i in IDENTITIES]))

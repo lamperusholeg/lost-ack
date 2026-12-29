@@ -10,7 +10,7 @@ from typing import Optional
 from . import queue
 from .audit import Observation
 
-SCENARIOS = ("clean", "before", "after", "late", "expired", "opaque", "drift")
+SCENARIOS = ("clean", "before", "after", "late", "expired", "opaque", "drift", "late-expiry")
 POLICIES = ("stop", "retry", "lookup", "keyed", "guarded")
 OP, TARGET, KEY = "job-7", "build-A", "request-7"
 CRASH = 73
@@ -83,13 +83,14 @@ class Client:
         return self.retry("request-8")
 
 
-def run(scenario: str, policy: str) -> dict:
+def run(scenario: str, policy: str, identity: str = "key") -> dict:
     if scenario not in SCENARIOS or policy not in POLICIES:
         raise ValueError("unknown scenario or policy")
     with tempfile.TemporaryDirectory() as directory:
         db = Path(directory) / "queue.sqlite"
-        queue.initialize(db)
+        queue.initialize(db, identity=identity)
         events = ["Agent requests one build of build-A."]
+        delayed = scenario in ("late", "late-expiry")
         believes_expired = scenario in ("expired", "opaque")
         client = Client(db, events, within_window=not believes_expired,
                         readable=scenario != "opaque")
@@ -101,7 +102,7 @@ def run(scenario: str, policy: str) -> dict:
             if scenario in ("before", "after"):
                 interrupted_request(db, before=scenario == "before")
                 events.append(f"Worker exits {scenario} commit. No reply arrives.")
-            elif scenario == "late":
+            elif delayed:
                 events.append("Original request is delayed. Client times out.")
             else:
                 queue.enqueue(db, OP, TARGET, KEY)
@@ -110,13 +111,17 @@ def run(scenario: str, policy: str) -> dict:
                 if scenario == "drift":
                     events.append("Client still believes the key is valid.")
             receipt = client.recover(policy)
-            if scenario == "late":
+            if delayed:
+                if scenario == "late-expiry":
+                    queue.expire(db, KEY)
+                    events.append("The replay window for the original key closes.")
                 original = queue.enqueue(db, OP, TARGET, KEY)
                 events.append(f"Original request finally reaches the service and resolves to {original}.")
 
         # A fresh connection observes the final effects once all calls have settled.
         effects = queue.snapshot(db, OP)
         observation = Observation(OP, TARGET, effects, receipt)
-        return dict(scenario=scenario, policy=policy, attempts=client.attempts,
+        return dict(scenario=scenario, policy=policy, identity=identity,
+                    attempts=client.attempts,
                     reads=client.reads, confirmed=receipt, effects=[r for r, _ in effects],
                     verdict=observation.verdict(), events=events)
