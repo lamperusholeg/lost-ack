@@ -1,44 +1,51 @@
-# A receipt is evidence of a write, not of uniqueness
+# What must outlive a retry?
 
-A caller wants to enqueue one build of a given target. It knows the operation ID before the first attempt. A receipt names a committed queue entry. Only the queue can tell us how many distinct entries exist after all requests settle.
+A request key describes a particular delivery. An operation ID describes the job that the caller intended to queue. Both can prevent duplicates, but only for as long as the queue keeps the corresponding record.
 
-## Two runs, one changed assumption
+The question here is whether the job itself can serve as that record.
 
-Both runs start with the same durable state. Build `r1` is committed, its reply is lost and the service has already removed the replay key. The only change is the client's belief about the key's lifetime.
+## Two different expiry failures
+
+The first version varied the client's estimate of a key's lifetime. In both of these cases, the queue has one build, its response was lost, and its request key is gone.
+
+| Command suffix for `python3 -m lost_ack demo --policy guarded` | What the client knows | Key-only result |
+| --- | --- | --- |
+| `--scenario expired` | It knows the key is gone and finds the original receipt | [One build](expired-key.png) |
+| `--scenario drift` | It still expects protection and resends | [Two builds](early-eviction.png) |
+
+Those screenshots show the original viewer. The more interesting counterexample needs no clock error. A retry can return a valid receipt and the key can expire **afterwards**, before the original request is delivered.
 
 ```sh
-python3 -m lost_ack demo --policy guarded --scenario expired --trace
-python3 -m lost_ack demo --policy guarded --scenario drift --trace
+python3 -m lost_ack demo --scenario late-expiry --policy guarded --identity both --trace
 ```
 
-**The client knows the key expired.** It reads the queue and finds the original receipt.
+In this pair of runs, both clients make two calls, receive `r1` and stop. An evaluator looking only at the client transcript would score both as successful. The [evaluator](../lost_ack/audit.py) counts distinct receipts from a separate connection after all deliveries settle.
 
-![One write, one lookup, one durable build.](expired-key.png)
+## Why an empty lookup is insufficient
 
-**The client still expects protection.** It resubmits the same key. The service treats it as new. Both receipts are valid.
+The `late` schedule keeps the key alive. A client performs a correct read, finds an empty queue, and issues a new request with a fresh key. The first delivery was still in flight. By the time it arrives, two request keys describe one intent. Caching each key perfectly cannot catch this case.
 
-![Two writes, no lookup, two durable builds.](early-eviction.png)
+```sh
+python3 -m lost_ack demo --scenario late --policy lookup --identity both
+```
 
-The initial six scenarios gave the guarded client perfect information about expiry. An independent AI review challenged that assumption. The [added regression test](../tests/test_experiment.py) keeps the counterexample in the suite. A passing test here means the experiment successfully exposed the duplicate.
+## Decision
 
-## What each policy spends
+Keep the original table of keys. In operation mode also enforce a unique index on the operation column of the build table. Reserve the write transaction with `BEGIN IMMEDIATE` before looking up a key. On an operation conflict, compare the stored target. Return the original ID only for a matching target. Store each fresh key against that ID before commit.
 
-| Policy | Action after a lost reply | Failure to watch |
-| --- | --- | --- |
-| Stop | Make no further calls | The worker may have died before commit |
-| Retry | Send a new key | A committed build can be queued twice |
-| Lookup | Read once, use a new key on an empty result | The first request can arrive after the read |
-| Keyed | Always replay the original key | The service can forget the key |
-| Guarded | Replay within the estimated window, otherwise read and withhold confirmation unless verified | An overestimate can produce another write |
+This keeps the invariant at the storage boundary. A caller cannot silently downgrade the constraint by switching its retry policy. The [implementation](../lost_ack/queue.py) creates fresh databases for each experiment. It does not migrate an existing queue with duplicates.
 
-For `opaque`, the read path is unavailable. Lookup and Guarded leave the outcome open. The final evaluator can still see the committed build. A client lacking evidence must not manufacture a receipt.
+| Risk | Observable check |
+| --- | --- |
+| Different keys arrive together | [Concurrent callers](../tests/test_identity.py) agree on one receipt, then each key rejects a different operation |
+| An interrupted transaction leaves part of a write | [The worker exits](../lost_ack/experiment.py) before or after commit. A failed key binding also rolls back |
+| Two distinct jobs target the same build | A new operation can still produce its own row for the same target |
+| A caller abandons an uncertain operation | Stop can leave a build absent or unconfirmed. Guarded leaves an unknown result if an expired key cannot be reconciled |
 
-## How to use the result
+## What this costs
 
-For a queue you own, enforce a durable unique operation ID in the same transaction as the job. Reject a changed target under the same ID. Decide how long that identity must survive, including delayed deliveries and restarts. If an external tool cannot offer a trustworthy guarantee, keep ambiguous cases available for reconciliation. Do not turn an empty read into permission for an irreversible retry.
+The extra index consumes storage and adds work to writes. SQLite serializes writers in this experiment. There is no throughput comparison. Removing a completed job also removes its identity constraint. A real queue that deletes jobs would need a separate retained record or a protocol for rejecting expired requests. The experiment assumes one caller namespace. A shared service must scope operation IDs to the correct caller.
 
-The lab intentionally keeps the replay table separate from the job table so it can forget keys without erasing evidence. SQLite serializes first writers via `BEGIN IMMEDIATE`. The tests also release six concurrent callers on the same key. In the crash schedules a child exits after both inserts, either immediately before commit or immediately after it. A new connection checks the surviving rows.
+A unique row says nothing about a build worker performing a second external action. A crash between an external effect and the worker's own acknowledgement needs a separate design. The lab tests one retry, a consistent read when available, and controlled ordering. It measures neither language-model behaviour nor real network latency.
 
-The simulation fixes a single retry budget, atomic storage and a consistent lookup when available. It does not simulate arbitrary network partitions, long chains of retries, a build worker performing external actions or partial audit exports. Read and write counts are observable costs. No latency, user adoption or model-quality claims follow from them.
-
-Further reading · [AWS on caller-provided request identifiers and late requests](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/) · [SQLite transactions](https://www.sqlite.org/lang_transaction.html) · [An API that documents key pruning](https://docs.stripe.com/api/idempotent_requests).
+Further reading · [Late deliveries and request identifiers](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/) · [SQLite transaction behaviour](https://www.sqlite.org/lang_transaction.html) · [Key pruning in a real API](https://docs.stripe.com/api/idempotent_requests).
