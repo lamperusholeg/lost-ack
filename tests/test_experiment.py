@@ -20,6 +20,7 @@ class PolicyTests(unittest.TestCase):
             "expired": [unknown, dup, ok, dup, ok],
             "opaque":  [unknown, dup, unknown, dup, unknown],
             "drift":   [unknown, dup, ok, dup, dup],
+            "late-expiry": [unknown] + [(2, "r1")] * 4,
         }
         self.assertEqual(tuple(expected), SCENARIOS)
         self.assertEqual(POLICIES, ("stop", "retry", "lookup", "keyed", "guarded"))
@@ -72,7 +73,7 @@ class QueueTests(unittest.TestCase):
             self.assertEqual(list(pool.map(submit, range(6))), ["r1"] * 6)
         self.assertEqual(queue.snapshot(self.db, OP), (("r1", TARGET),))
 
-    def test_key_reuse_for_different_target_or_operation_is_rejected(self):
+    def test_rejects_changed_target_or_operation_for_same_key(self):
         queue.enqueue(self.db, OP, TARGET, KEY)
         for op, target in [(OP, "other"), ("another", TARGET)]:
             with self.assertRaises(ValueError):
@@ -88,7 +89,7 @@ class QueueTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             queue.lookup(self.db, OP, TARGET)
 
-    def test_expired_key_and_empty_history_do_not_authorize_another_write(self):
+    def test_expired_key_and_empty_history_stop_the_retry(self):
         client = Client(self.db, [], within_window=False, readable=True)
         self.assertIsNone(client.recover("guarded"))
         self.assertEqual((client.attempts, client.reads), (1, 1))
