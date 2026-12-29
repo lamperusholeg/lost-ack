@@ -22,9 +22,9 @@
   * { box-sizing: border-box }
   body, h1, h2, h3, p, ol, dl, dd { margin: 0 }
   body { max-width: 1250px; margin: auto; padding: 0 clamp(16px, 4vw, 58px) }
-  .mono, .label, code, footer, .brand { font-family: var(--mono) }
+  .label, code, footer, .brand { font-family: var(--mono) }
   .label { font-size: .73rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase }
-  .masthead, .brand, .legend, .legend span, .score, .entry, footer {
+  .masthead, .brand, .legend, .legend span, .modes, .trace-header, footer {
     display: flex; align-items: center;
   }
   .masthead, footer { justify-content: space-between; gap: .75rem; padding: 1.15rem 0 }
@@ -36,9 +36,16 @@
   h1 span { color: var(--accent) }
   header p { margin-top: .85rem; font-size: clamp(1rem, 1.48vw, 1.16rem); color: var(--muted); text-wrap: pretty }
   h2 { font-size: 1.36rem; line-height: 1.2; letter-spacing: -.035em }
-  main { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(355px, 1fr); gap: 34px clamp(20px, 3vw, 44px) }
+  main { display: grid; grid-template-columns: minmax(0, 1.32fr) minmax(410px, 1fr); gap: 34px clamp(20px, 3vw, 44px) }
   section, article, aside { min-width: 0 }
   .matrix > p { font-size: .92rem; color: var(--muted); margin: .4rem 0 .85rem }
+  .modes { gap: .65rem; margin-bottom: 1rem }
+  .modes label { flex: 1; cursor: pointer; display: flex; align-items: center; gap: .6rem;
+    padding: .56rem .8rem; border: 1px solid var(--line); border-radius: 6px; font-size: .92rem; line-height: 1.42 }
+  .modes label:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); background: white }
+  .modes label:hover { border-color: var(--ink) }
+  input { margin: 0; width: 1rem; height: 1rem; flex-shrink: 0; accent-color: var(--ink) }
+  small { display: block; font-size: .8rem; color: var(--muted) }
   table { width: calc(100% + 10px); margin: 0 -5px; border-collapse: separate; border-spacing: 5px; table-layout: fixed }
   th { padding: 0; font-size: .875rem; line-height: 1.22; font-weight: 550; color: var(--muted) }
   thead th { padding-bottom: .35rem; font-size: .82rem }
@@ -49,39 +56,43 @@
     display: grid; place-items: center; width: 100%; min-height: 44px; padding: 0; font: inherit }
   button:hover { box-shadow: inset 0 0 0 1.5px currentColor }
   button[aria-pressed=true] { color: white; background: var(--tone); outline: 2px solid var(--ink); outline-offset: 1px }
-  button:focus-visible { outline: 3px dashed #284bbe; outline-offset: 1px }
-  .ok { --tone: #126953; --wash: #d6ede1; --bright: #97e3bd }
+  button:focus-visible, :focus-visible { outline: 3px dashed #284bbe; outline-offset: 2px }
+  .ok { --tone: #126953; --wash: #e0ede4; --bright: #97e3bd }
   .missing { --tone: #515c78; --wash: #e0e5ef; --bright: #c1cef5 }
   .duplicate { --tone: #b1361b; --wash: #f8dcd1; --bright: #ff9a79 }
   .unconfirmed { --tone: #835800; --wash: #f6e8bc; --bright: #ffcf74 }
   .mark { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2.2;
     stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; flex-shrink: 0 }
-  .legend { flex-wrap: wrap; gap: .45rem 1rem; margin-top: 1rem; font-size: .8rem }
+  .legend { flex-wrap: wrap; gap: .45rem 1rem; margin-top: .8rem; font-size: .8rem }
   .legend span { gap: .28rem }
   .legend svg { color: var(--tone); width: 18px; height: 18px }
-  .summary { background: var(--ink); color: #f5f8ee; border-radius: 8px; padding: clamp(22px, 2.4vw, 32px);
-    display: flex; flex-direction: column; gap: 1.3rem }
-  .selection { color: #c2d6d1; letter-spacing: .055em }
-  .summary h2 { display: flex; align-items: center; gap: .6rem; font-size: clamp(1.7rem, 2.5vw, 2.1rem);
-    margin-top: .48rem; color: var(--bright); letter-spacing: -.045em }
-  .summary h2 .mark { width: 1em; height: 1em }
-  .score { flex-wrap: wrap; margin-top: .85rem; gap: .45rem 1.1rem; font-size: .91rem; color: #c2d6d1 }
-  .score b { font-family: var(--mono); color: white; font-weight: 600 }
-  .ledger { border-top: 1px solid #47605c; border-bottom: 1px solid #47605c }
-  .entry { gap: .6rem; padding: .83rem 0; justify-content: space-between; flex-wrap: wrap }
-  .entry + .entry { border-top: 1px dashed #47605c }
-  dt { font-weight: 500; font-size: .92rem }
-  dd { display: flex; gap: .35rem; flex-wrap: wrap; color: #c2d6d1; font-size: .9rem }
-  dd code { display: inline-flex; gap: .45rem; align-items: center; font-weight: 600; padding: .25rem .52rem;
-    border: 1px solid #9db5ae; border-radius: 4px; color: #fff; overflow-wrap: anywhere }
-  #effects code { background: var(--bright); border-color: var(--bright); color: var(--ink) }
-  #effects code::before { content: ""; height: .75rem; width: .32rem; border-inline: 1px solid currentColor }
-  .lesson { margin-top: auto; line-height: 1.48; text-wrap: pretty }
+  .summary { background: var(--ink); color: #f5f8ee; border-radius: 8px; padding: clamp(22px, 2.3vw, 32px);
+    display: flex; flex-direction: column; justify-content: space-between; gap: 1.25rem }
+  .summary h2 { font-size: clamp(1.45rem, 2.3vw, 1.85rem); margin-bottom: .7rem }
+  .summary p { text-wrap: pretty }
+  .summary #scenario-note, .score, dt, .ledger .label { color: #c2d6d1 }
+  .ledger { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem }
+  .ledger section + section { border-left: 1px solid #47605c; padding-left: 1rem }
+  .verdict { display: flex; gap: .25rem; align-items: center; color: var(--bright);
+    font-size: clamp(1.04rem, 1.6vw, 1.28rem); font-weight: 650; letter-spacing: -.035em; margin: .3rem 0 .9rem }
+  .verdict svg { width: 1em; height: 1em }
+  dl { display: grid; gap: .75rem }
+  dt { font-size: .85rem; margin-bottom: .25rem }
+  dd { display: flex; gap: .35rem; flex-wrap: wrap; font-size: .93rem }
+  dd code { display: inline-flex; font-weight: 600; padding: .15rem .5rem;
+    border: 1px solid #9db5ae; border-radius: 4px; color: white; overflow-wrap: anywhere }
+  .effects code { background: var(--bright); border-color: var(--bright); color: var(--ink) }
+  .score { font: .78rem/1.5 var(--mono); margin-top: 1rem }
+  .lesson { border-top: 1px solid #47605c; padding-top: 1rem }
   .trace, aside { border-top: 1px solid var(--ink); padding-top: 1.1rem }
+  .trace-header { justify-content: space-between; flex-wrap: wrap; gap: .55rem }
+  select { font: inherit; font-size: .9rem; color: var(--ink); background: white;
+    padding: .5rem; border: 1px solid var(--line); border-radius: 4px }
   ol { padding: 0; list-style: none; counter-reset: step; margin-top: .8rem }
-  li { counter-increment: step; position: relative; display: flex; align-items: baseline; gap: 1rem;
+  li { counter-increment: step; display: flex; align-items: baseline; gap: 1rem;
     font: .88rem/1.55 var(--mono); overflow-wrap: anywhere; padding: .68rem 0; border-bottom: 1px solid var(--line) }
   li::before { content: counter(step, decimal-leading-zero); font-size: .78rem; color: var(--muted); flex: 0 0 auto }
+  .settled { margin-top: .8rem; font-size: .92rem; color: var(--tone); font-weight: 650 }
   aside h3 { margin: 1.25rem 0 .32rem; color: var(--muted) }
   aside p { text-wrap: pretty }
   footer { margin-top: 2.6rem; border-top: 1px solid var(--line); font-size: .76rem; color: var(--muted); flex-wrap: wrap }
@@ -93,15 +104,20 @@
   @media (max-width: 580px) {
     body { padding-inline: 14px }
     .masthead .label { font-size: .64rem }
+    .modes { gap: .35rem }
+    .modes label { gap: .35rem; padding: .55rem .4rem; font-size: clamp(.73rem, 3.3vw, .89rem) }
+    small { font-size: .73rem }
     table { border-spacing: 4px; width: calc(100% + 8px); margin: 0 -4px }
-    th { font-size: .75rem }
+    th { font-size: .75rem; overflow-wrap: anywhere }
     thead th { font-size: clamp(.625rem, 2.7vw, .78rem); letter-spacing: -.025em }
     th:first-child { width: 24% }
     .legend { display: grid; grid-template-columns: 1fr 1fr; margin-top: .65rem }
-    .summary { padding: 1.2rem }
-    .selection { font-size: .66rem }
-    .entry { gap: .35rem }
-    dt { font-size: .86rem }
+    .summary { padding: 1.1rem }
+    .ledger { gap: .6rem }
+    .ledger section + section { padding-left: .6rem }
+    .ledger .label { font-size: .65rem; letter-spacing: .03em }
+    .verdict { font-size: clamp(.89rem, 4vw, 1.04rem) }
+    .score { font-size: .73rem }
     li { gap: .65rem; font-size: .82rem }
   }
   @media (forced-colors: active) {
@@ -122,14 +138,20 @@
 </div>
 <header>
   <h1>One intent<span>.</span> How many builds<span>?</span></h1>
-  <p>An agent wants to queue a single build. What should it do if the reply never arrives?</p>
+  <p>An agent requests one build. If the reply never arrives, can the queue keep a retry from adding another?</p>
 </header>
 <noscript>Enable JavaScript to explore the recorded runs.</noscript>
-<p id="error" role="alert" hidden>Run data is missing or incomplete. Regenerate this page from the Python results.</p>
+<p id="error" role="alert" hidden>Run data is missing or inconsistent. Regenerate this page from the Python results.</p>
 <main hidden>
   <section class="matrix" aria-labelledby="compare">
     <h2 id="compare">Compare recovery policies</h2>
-    <p>Choose a cell to inspect the run. Each row keeps the scenario fixed.</p>
+    <p>Switch queues to update the grid and log. Select a cell to compare both outcomes.</p>
+    <div class="modes" role="radiogroup" aria-label="Queue shown in the grid and event log">
+      <label><input type="radio" name="identity" value="key" checked>
+        <span><b>Before · Replay key</b><small id="key-total"></small></span></label>
+      <label><input type="radio" name="identity" value="operation">
+        <span><b>After · Operation ID</b><small id="operation-total"></small></span></label>
+    </div>
     <table aria-labelledby="compare">
       <thead><tr><th scope="col">Scenario</th></tr></thead>
       <tbody></tbody>
@@ -138,70 +160,66 @@
   </section>
   <article class="summary" aria-live="polite" aria-atomic="true">
     <div>
-      <p class="selection label"></p>
-      <h2 id="verdict"></h2>
-      <p class="score">
-        <span>Attempts <b id="attempts"></b></span>
-        <span>Reads <b id="reads"></b></span>
-      </p>
+      <h2 class="selection"></h2>
+      <p id="scenario-note"></p>
     </div>
-    <dl class="ledger">
-      <div class="entry"><dt>Agent confirmed</dt><dd id="confirmed"></dd></div>
-      <div class="entry"><dt>Builds queued <b id="count"></b></dt><dd id="effects"></dd></div>
-    </dl>
+    <div class="ledger"></div>
     <p class="lesson"></p>
   </article>
   <section class="trace" aria-labelledby="trace-title">
-    <h2 id="trace-title">Event log</h2>
+    <div class="trace-header">
+      <h2 id="trace-title">Event log</h2>
+      <select aria-label="Queue shown in the log and grid">
+        <option value="key">Before · Replay key</option>
+        <option value="operation">After · Operation ID</option>
+      </select>
+    </div>
     <ol role="list"></ol>
+    <p class="settled"></p>
   </section>
   <aside>
     <h2>Run conditions</h2>
-    <h3 class="label" id="scenario-name"></h3>
-    <p id="scenario-note"></p>
     <h3 class="label" id="policy-name"></h3>
     <p id="policy-note"></p>
+    <h3 class="label">What changed in SQLite?</h3>
+    <p>Before, the queue remembers a request only until its replay key expires. After, SQLite keeps the operation ID unique while the build row exists. Even a new key for the same operation returns the first receipt. A different target is rejected.</p>
+    <h3 class="label">What can still fail?</h3>
+    <p>A crash before commit can leave no build. A committed build can go unconfirmed if the client never gets a receipt. The counts cover only these recorded cases.</p>
   </aside>
 </main>
-<footer><span>lost-ack / Python simulation</span><span>Offline replay · No builds are submitted</span></footer>
+<footer><span>lost-ack / Python + SQLite</span><span>Offline replay · No builds are submitted</span></footer>
 <script id="results" type="application/json">__RESULTS__</script>
 <script>
 "use strict";
 const scenarios = {
-  clean: ["Normal reply", "The queue accepts the build and the agent gets the receipt."],
-  before: ["Before commit", "The worker exits with an open transaction. SQLite rolls the pending write back."],
-  after: ["After commit", "The queue commits the build and its receipt. The worker exits before replying."],
+  clean: ["Normal reply", "The queue accepts the build and the agent gets a receipt."],
+  before: ["Before commit", "The worker exits with an open transaction. SQLite rolls back the pending write."],
+  after: ["After commit", "The queue commits the build. The worker exits before returning a receipt."],
   late: ["Late arrival", "The original request reaches the queue only after the agent takes its recovery action."],
-  expired: ["Expired key", "The reply is lost. By the time the agent recovers, the queue has forgotten the idempotency key."],
+  expired: ["Expired key", "The reply is lost. By the time the agent recovers, the queue has forgotten the replay key."],
   opaque: ["Read unavailable", "The reply is lost, the key has expired and the queue cannot answer a lookup."],
-  drift: ["Early eviction", "The queue has already forgotten the key, but the client still expects a replay to be safe."]
+  drift: ["Early eviction", "The queue has already forgotten the key, but the client still expects a replay to be safe."],
+  "late-expiry": ["Late + expiry", "The client times out. The replay window closes after recovery, just before the original request arrives."]
 };
 const policies = {
   stop: ["Stop", "Leave the request alone if the agent has no receipt."],
-  retry: ["Retry", "Submit the build again whenever the agent lacks a receipt."],
-  lookup: ["Lookup", "Look for a matching build. Submit again if the lookup returns an empty result."],
-  keyed: ["Keyed", "Resubmit with the original idempotency key, regardless of how long the queue remembers it."],
+  retry: ["Retry", "Submit again with a fresh key whenever the agent lacks a receipt."],
+  lookup: ["Lookup", "Look for a matching build. Submit again with a new key if the lookup finds none."],
+  keyed: ["Keyed", "Resubmit with the original replay key, regardless of how long the queue remembers it."],
   guarded: ["Guarded", "Reuse the key while the client believes it is valid. After expiry, read back the build and leave the outcome open if it cannot be verified."]
 };
 const outcomes = {
-  ok: ["Confirmed", "Build confirmed", "M4 12l5 5L20 6"],
-  missing: ["Missing", "Build missing", "M5 12h14"],
-  duplicate: ["Duplicate", "Duplicate build", "M9 9h11v11H9zM5 15H4V4h11v1"],
-  unconfirmed: ["Unconfirmed", "Unconfirmed", "M7 8a5 5 0 1 1 7 4.5q-2 1-2 3M12 20v.2"]
+  ok: ["Confirmed", "M4 12l5 5L20 6"],
+  missing: ["Missing", "M5 12h14"],
+  duplicate: ["Duplicate", "M9 9h11v11H9zM5 15H4V4h11v1"],
+  unconfirmed: ["Unconfirmed", "M7 8a5 5 0 1 1 7 4.5q-2 1-2 3M12 20v.2"]
 };
-const lessons = {
-  clean: "A normal reply gives the agent a receipt it can match to the build in the queue.",
-  before: "If the worker dies before commit, giving up can leave the queue empty.",
-  after: "The build can survive the crash even when the reply is lost. A blind retry can add another build.",
-  late: "An empty lookup only describes the queue at that instant. The original request can still arrive later.",
-  expired: "The same key can create a second build once the queue forgets the first use. A lookup can recover the original receipt.",
-  opaque: "The agent cannot verify the first write. Retrying risks a duplicate, while stopping leaves the outcome unresolved.",
-  drift: "Compare with Expired key. The service state is identical. Changing only the client’s estimate can turn a safe read into a duplicate write."
-};
+const queues = {key: "Before · Replay key", operation: "After · Operation ID"};
 const $ = selector => document.querySelector(selector);
-function node(tag, text) {
+function node(tag, text, className = "") {
   const element = document.createElement(tag);
   element.textContent = text;
+  element.className = className;
   return element;
 }
 function mark(verdict) {
@@ -211,16 +229,72 @@ function mark(verdict) {
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("aria-hidden", "true");
   const path = document.createElementNS(namespace, "path");
-  path.setAttribute("d", outcomes[verdict][2]);
+  path.setAttribute("d", outcomes[verdict][1]);
   svg.append(path);
   return svg;
 }
-function receipts(target, ids) {
-  $(target).replaceChildren(...ids.map(id => node("code", id)));
-  if (!ids.length) $(target).textContent = "None";
+
+// The replay contains one settled snapshot per queue, scenario and policy.
+function validate(runs) {
+  const expected = Object.keys(queues).length * Object.keys(scenarios).length * Object.keys(policies).length;
+  if (!Array.isArray(runs) || runs.length !== expected) throw Error("Incomplete experiment");
+  const seen = new Set();
+  const validText = s => typeof s === "string" && s.trim().length > 0;
+  for (const run of runs) {
+    const {identity, scenario, policy, attempts, reads, effects, confirmed, verdict, events} = run;
+    const id = [identity, scenario, policy].join("/");
+    if (seen.has(id) || !Object.keys(queues).includes(identity) ||
+        !Object.keys(scenarios).includes(scenario) || !Object.keys(policies).includes(policy) ||
+        !Number.isSafeInteger(attempts) || attempts < 1 || !Number.isSafeInteger(reads) || reads < 0 ||
+        !Array.isArray(events) || !events.length || !events.every(validText) ||
+        !Array.isArray(effects) || !effects.every(validText) || effects.length > attempts ||
+        new Set(effects).size !== effects.length || (confirmed !== null && !effects.includes(confirmed))) {
+      throw Error("Invalid or repeated run");
+    }
+    const observed = effects.length > 1 ? "duplicate" : effects.length === 0 ? "missing" :
+                     confirmed === null ? "unconfirmed" : "ok";
+    if (verdict !== observed) throw Error("Verdict disagrees with queue snapshot");
+    seen.add(id);
+  }
 }
-function show(run, active) {
-  const {scenario, policy, verdict, effects, confirmed} = run;
+function lesson(before, after) {
+  const {scenario, policy} = before;
+  if (before.verdict === "duplicate" && after.verdict === "ok") {
+    if (scenario === "late-expiry" && (policy === "keyed" || policy === "guarded")) {
+      return "The retry succeeds first. By the time the original arrives, the key is gone. Only the operation ID still links it to the first build.";
+    }
+    if (scenario === "late" || scenario === "late-expiry") {
+      return "The retry uses a different key while the original is still in flight. Both requests carry the same operation ID, so the new queue can match them.";
+    }
+    return "The first build survived. The retry gets a receipt from both queues, but only the operation ID ties it back to the existing build.";
+  }
+  if (after.verdict === "missing") return "The first write rolled back and the client stopped. A uniqueness constraint cannot create a missing build.";
+  if (after.verdict === "unconfirmed") return "A build exists in SQLite. The client never saw its receipt, so the outcome stays open even with a unique operation ID.";
+  if (after.verdict === "duplicate") return "Multiple rows survived for one operation. Check the event log against the queue snapshot.";
+  if (scenario === "clean") return "The client gets the receipt on the first attempt. Neither queue needs to handle a retry.";
+  if (scenario === "before") return "SQLite rolled back the first write. The retry creates the only surviving build.";
+  if (before.reads) return "The read finds the existing build and recovers its receipt. No new write is needed.";
+  return "The original and the retry share a key that the service still remembers. Both queues return the same receipt for the two calls.";
+}
+function receipts(ids, className) {
+  const list = node("dd", ids.length ? "" : "None", className);
+  for (const id of ids) list.append(node("code", id));
+  return list;
+}
+function result(run) {
+  const {identity, verdict, confirmed, effects, attempts, reads} = run;
+  const section = node("section", "", verdict);
+  const title = node("p", outcomes[verdict][0], "verdict");
+  title.prepend(mark(verdict));
+  const ledger = node("dl", "");
+  ledger.append(node("dt", "Client receipt"), receipts(confirmed === null ? [] : [confirmed], "confirmed"),
+                node("dt", "Builds queued · " + effects.length), receipts(effects, "effects"));
+  section.append(node("h3", queues[identity], "label"), title, ledger,
+                 node("p", "Attempts " + attempts + " · Reads " + reads, "score"));
+  return section;
+}
+function show(pair, identity, active) {
+  const {scenario, policy, verdict, effects, events} = pair[identity];
   const [name, description] = scenarios[scenario];
   const [strategy, approach] = policies[policy];
   for (const button of document.querySelectorAll("td button")) {
@@ -229,23 +303,21 @@ function show(run, active) {
   for (const heading of document.querySelectorAll("th")) {
     heading.classList.toggle("selected", heading.textContent === name || heading.textContent === strategy);
   }
-  $(".summary").className = "summary " + verdict;
   $(".selection").textContent = name + " / " + strategy;
-  $("#verdict").replaceChildren(mark(verdict), outcomes[verdict][1]);
-  $("#attempts").textContent = run.attempts;
-  $("#reads").textContent = run.reads;
-  $("#count").textContent = "· " + effects.length;
-  receipts("#confirmed", confirmed === null ? [] : [confirmed]);
-  receipts("#effects", effects);
-  $(".lesson").textContent = lessons[scenario];
-  $("ol").replaceChildren(...run.events.map(event => node("li", event)));
-  $("#scenario-name").textContent = "Scenario / " + name;
   $("#scenario-note").textContent = description;
+  $(".ledger").replaceChildren(result(pair.key), result(pair.operation));
+  $(".lesson").textContent = lesson(pair.key, pair.operation);
+  $("ol").replaceChildren(...events.map(event => node("li", event)));
+  $(".settled").className = "settled " + verdict;
+  $(".settled").textContent = "Final queue · " + effects.length + (effects.length === 1 ? " build" : " builds") +
+                             " · " + outcomes[verdict][0];
   $("#policy-name").textContent = "Policy / " + strategy;
   $("#policy-note").textContent = approach;
 }
 function render(runs) {
-  let initial;
+  validate(runs);
+  let identity, active;
+  const cells = new Map();
   for (const [label] of Object.values(policies)) {
     const heading = node("th", label);
     heading.scope = "col";
@@ -256,28 +328,47 @@ function render(runs) {
     const heading = node("th", name);
     heading.scope = "row";
     row.append(heading);
-    for (const [policy, [strategy]] of Object.entries(policies)) {
-      const matches = runs.filter(r => r.scenario === scenario && r.policy === policy);
-      if (matches.length !== 1) throw Error("Expected one run per cell");
-      const [run] = matches;
+    for (const policy of Object.keys(policies)) {
+      const pair = {};
+      for (const run of runs) {
+        if (run.scenario === scenario && run.policy === policy) pair[run.identity] = run;
+      }
       const button = document.createElement("button");
       button.type = "button";
-      button.className = run.verdict;
-      button.title = [name, strategy, outcomes[run.verdict][0]].join(" / ");
-      button.setAttribute("aria-label", button.title);
-      button.append(mark(run.verdict));
-      button.addEventListener("click", () => show(run, button));
+      button.addEventListener("click", () => {
+        active = button;
+        show(pair, identity, active);
+      });
       row.insertCell().append(button);
-      if (scenario === "late" && policy === "lookup") initial = button;
+      cells.set(button, pair);
+      if (scenario === "late-expiry" && policy === "guarded") active = button;
     }
   }
   for (const [verdict, [label]] of Object.entries(outcomes)) {
-    const item = node("span", label);
-    item.className = verdict;
+    const item = node("span", label, verdict);
     item.prepend(mark(verdict));
     $(".legend").append(item);
   }
-  initial.click();
+  function changeQueue(value) {
+    identity = value;
+    $("select").value = value;
+    for (const input of document.querySelectorAll(".modes input")) input.checked = input.value === value;
+    for (const [button, pair] of cells) {
+      const {scenario, policy, verdict} = pair[value];
+      button.className = verdict;
+      button.title = [queues[value], scenarios[scenario][0], policies[policy][0], outcomes[verdict][0]].join(" / ");
+      button.setAttribute("aria-label", button.title);
+      button.replaceChildren(mark(verdict));
+    }
+    show(cells.get(active), identity, active);
+  }
+  for (const input of document.querySelectorAll(".modes input")) {
+    const total = runs.filter(r => r.identity === input.value && r.verdict === "duplicate").length;
+    $("#" + input.value + "-total").textContent = "Duplicates in " + total + " of " + cells.size + " cases";
+    input.addEventListener("change", () => changeQueue(input.value));
+  }
+  $("select").addEventListener("change", event => changeQueue(event.target.value));
+  changeQueue("key");
   $("main").hidden = false;
 }
 try {

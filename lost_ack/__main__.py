@@ -6,6 +6,7 @@ import sys
 
 from .audit import InvalidTrace, audit
 from .experiment import POLICIES, SCENARIOS, run
+from .queue import IDENTITIES
 
 
 def main(argv=None) -> int:
@@ -14,6 +15,8 @@ def main(argv=None) -> int:
     demo = commands.add_parser("demo", help="exercise one or more schedules")
     demo.add_argument("--scenario", choices=SCENARIOS)
     demo.add_argument("--policy", choices=POLICIES)
+    demo.add_argument("--identity", choices=(*IDENTITIES, "both"), default="key",
+                      help="deduplicate by temporary key or retained operation ID")
     demo.add_argument("--json", action="store_true")
     demo.add_argument("--trace", action="store_true", help="print the sequence of events")
     check = commands.add_parser("audit", help="check a settled JSONL export")
@@ -38,13 +41,18 @@ def main(argv=None) -> int:
         parser.error("--json already includes the trace")
     scenarios = [args.scenario] if args.scenario else SCENARIOS
     policies = [args.policy] if args.policy else POLICIES
-    rows = [run(s, p) for s in scenarios for p in policies]
+    compare = args.identity == "both"
+    identities = IDENTITIES if compare else (args.identity,)
+    rows = [run(s, p, i) for s in scenarios for p in policies for i in identities]
     if args.json:
         print(json.dumps(rows, indent=2))
     else:
-        print("SCENARIO  POLICY    CALLS  READS  ACK   BUILDS  VERDICT")
+        width = max(10, max(map(len, scenarios)) + 2)
+        prefix = "IDENTITY   " if compare else ""
+        print(f"{prefix}{'SCENARIO':<{width}}POLICY    CALLS  READS  ACK   BUILDS  VERDICT")
         for row in rows:
-            print(f"{row['scenario']:<10}{row['policy']:<10}{row['attempts']:<7}"
+            label = f"{row['identity']:<11}" if compare else ""
+            print(f"{label}{row['scenario']:<{width}}{row['policy']:<10}{row['attempts']:<7}"
                   f"{row['reads']:<7}{row['confirmed'] or '-':<6}"
                   f"{len(row['effects']):<8}{row['verdict']}")
             if args.trace:
