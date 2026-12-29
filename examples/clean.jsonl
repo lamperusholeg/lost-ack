@@ -1,0 +1,2 @@
+{"operation":"a","expected":"build-A","effects":[["r1","build-A"],["r1","build-A"]],"confirmed":"r1"}
+{"operation":"b","expected":"build-B","effects":[["r2","build-B"]],"confirmed":"r2"}
